@@ -1,3 +1,8 @@
+const fn alpha() -> usize {
+    let x = 1;
+    x
+}
+
 #[cfg(test)]
 mod tests {
     use std::any::type_name_of_val;
@@ -8,6 +13,18 @@ mod tests {
     }
 
     fn bar() {}
+
+    fn call_fn<F: Fn()>(f: F) {
+        f();
+    }
+
+    fn call_fnmut<F: FnMut()>(mut f: F) {
+        f();
+    }
+
+    fn call_fnonce<F: FnOnce()>(f: F) {
+        f();
+    }
 
     #[test]
     fn test_function_item_and_pointer() {
@@ -138,18 +155,6 @@ mod tests {
 
     #[test]
     fn test_fn_fnmut_fnonce() {
-        fn call_fn<F: Fn()>(f: F) {
-            f();
-        }
-
-        fn call_fnmut<F: FnMut()>(mut f: F) {
-            f();
-        }
-
-        fn call_fnonce<F: FnOnce()>(f: F) {
-            f();
-        }
-
         // ============================================================
         // 0. SUPER-TRAIT RELATIONSHIP
         //
@@ -222,5 +227,42 @@ mod tests {
         //   - do not move values
         let c = 99;
         call_fn(|| println!("pure Fn closure: {}", c));
+    }
+
+    #[test]
+    fn test_move_vs_non_move() {
+        // ------------------------------------------------------------
+        // 1. Non-move closure → borrows from outside → implements Fn
+        // ------------------------------------------------------------
+        let s = String::from("hello");
+
+        let c1 = || {
+            // This closure BORROWS `s`
+            println!("non-move: {}", s);
+        };
+
+        // Because it only borrows, it implements Fn + FnMut + FnOnce
+        call_fn(c1);
+        call_fnmut(c1);
+        call_fnonce(c1);
+
+        // s is still usable
+        assert_eq!(s, "hello");
+
+        // ------------------------------------------------------------
+        // 2. move closure → takes OWNERSHIP of s → FnOnce
+        // ------------------------------------------------------------
+        let s2 = String::from("world");
+
+        let c2 = move || {
+            // This closure OWNS s2 (captured by move)
+            println!("move: {}", s2);
+        };
+
+        // Only FnOnce works (ownership consumed)
+        call_fnonce(c2);
+
+        // s2 cannot be used here (moved)
+        // println!("{}", s2); // compile error
     }
 }
